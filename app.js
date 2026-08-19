@@ -241,7 +241,9 @@ importFile.addEventListener('change', (e) => {
   const reader = new FileReader();
   reader.onload = (event) => {
     try {
+      // JavaScript yang bertugas menguji apakah ini JSON valid
       const importedData = JSON.parse(event.target.result);
+      
       if (importedData && typeof importedData === 'object') {
         sksTotalInput.value = importedData.sksTotal || '63';
         ipkTotalInput.value = importedData.ipkTotal || '3.92';
@@ -256,9 +258,10 @@ importFile.addEventListener('change', (e) => {
         alert('Format struktur JSON tidak sesuai.');
       }
     } catch (err) {
-      alert('Format berkas JSON tidak valid.');
+      // Jika user memilih file gambar/PDF di Samsung, error akan ditangkap di sini
+      alert('Berkas yang dipilih bukan berkas JSON yang valid.');
     } finally {
-      importFile.value = ''; // Reset input agar bisa re-select file pada Android
+      importFile.value = ''; // Reset input
     }
   };
   reader.readAsText(file);
