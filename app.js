@@ -130,7 +130,7 @@ function deleteMatkul(id) {
   calculateGPA();
 }
 
-// Engine Kalkulasi Matematika & Prioritas
+// Engine Kalkulasi Matematika & Prioritas (FIXED: Floating Point Bug)
 function calculateGPA() {
   const sksLama = parseFloat(sksTotalInput.value) || 0;
   const ipkLama = parseFloat(ipkTotalInput.value) || 0;
@@ -159,12 +159,15 @@ function calculateGPA() {
     return;
   }
 
+  // Normalisasi Pembulatan Desimal Presisi
+  const ipkBaruRounded = Math.round(ipkBaru * 100) / 100;
+  const targetIpkRounded = Math.round(targetIpk * 100) / 100;
+
   // Filter Mata Kuliah Prioritas Tinggi (SKS >= 3)
   const highImpactMatkul = matkulList.filter(m => m.sks >= 3);
   const highImpactCount = highImpactMatkul.length;
-  
 
-  if (ipkBaru >= targetIpk) {
+  if (ipkBaruRounded >= targetIpkRounded) {
     statusBadge.className = 'mt-1 inline-block px-3 py-1 rounded-full text-xs font-bold bg-emerald-500 text-white';
     statusBadge.textContent = 'TERCAPAI 🎉';
     
@@ -174,7 +177,7 @@ function calculateGPA() {
     statusBadge.className = 'mt-1 inline-block px-3 py-1 rounded-full text-xs font-bold bg-rose-500 text-white';
     statusBadge.textContent = 'BELUM TERCAPAI ⚠️';
     
-    const selisih = (targetIpk - ipkBaru).toFixed(2);
+    const selisih = (targetIpkRounded - ipkBaruRounded).toFixed(2);
     recommendationBox.classList.remove('hidden');
     recommendationText.textContent = `IPK Baru masih kurang ${selisih} poin. Prioritaskan belajar pada mata kuliah ber-SKS besar (3 SKS) untuk menaikkan Grade dari B/C ke Grade A karena memberikan dampak pergeseran IPK terbesar.`;
   }
@@ -204,7 +207,7 @@ function loadFromLocalStorage() {
   renderTable();
 }
 
-// Fitur Export & Import JSON
+// Fitur Export JSON via Blob API (FIXED: Android Compatible)
 exportBtn.addEventListener('click', () => {
   const appData = {
     sksTotal: sksTotalInput.value,
@@ -213,15 +216,22 @@ exportBtn.addEventListener('click', () => {
     matkulList
   };
 
-  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appData, null, 2));
+  const jsonStr = JSON.stringify(appData, null, 2);
+  const blob = new Blob([jsonStr], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+
   const downloadAnchor = document.createElement('a');
-  downloadAnchor.setAttribute("href", dataStr);
-  downloadAnchor.setAttribute("download", `GPA_Planner_UG_${Date.now()}.json`);
+  downloadAnchor.href = url;
+  downloadAnchor.download = `GPA_Planner_UG_${Date.now()}.json`;
+  
   document.body.appendChild(downloadAnchor);
   downloadAnchor.click();
+  
   downloadAnchor.remove();
+  URL.revokeObjectURL(url);
 });
 
+// Fitur Import JSON (FIXED: Android Compatible)
 importFile.addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -230,17 +240,23 @@ importFile.addEventListener('change', (e) => {
   reader.onload = (event) => {
     try {
       const importedData = JSON.parse(event.target.result);
-      sksTotalInput.value = importedData.sksTotal || '63';
-      ipkTotalInput.value = importedData.ipkTotal || '3.92';
-      targetIpkInput.value = importedData.targetIpk || '3.90';
-      matkulList = importedData.matkulList || [];
+      if (importedData && typeof importedData === 'object') {
+        sksTotalInput.value = importedData.sksTotal || '63';
+        ipkTotalInput.value = importedData.ipkTotal || '3.92';
+        targetIpkInput.value = importedData.targetIpk || '3.90';
+        matkulList = Array.isArray(importedData.matkulList) ? importedData.matkulList : [];
 
-      renderTable();
-      saveToLocalStorage();
-      calculateGPA();
-      alert('Data simulasi berhasil diimpor!');
+        renderTable();
+        saveToLocalStorage();
+        calculateGPA();
+        alert('Data simulasi berhasil diimpor!');
+      } else {
+        alert('Format struktur JSON tidak sesuai.');
+      }
     } catch (err) {
       alert('Format berkas JSON tidak valid.');
+    } finally {
+      importFile.value = ''; // Reset input agar bisa re-select file pada Android
     }
   };
   reader.readAsText(file);
@@ -249,13 +265,13 @@ importFile.addEventListener('change', (e) => {
 // Cetak Transkrip PDF
 printBtn.addEventListener('click', () => window.print());
 
-// Reset
+// Reset Data Simulasi (FIXED: Safe Values)
 resetBtn.addEventListener('click', () => {
   if (confirm('Kosongkan data simulasi?')) {
     localStorage.removeItem('ug_gpa_data');
-    sksTotalInput.value = '--';
-    ipkTotalInput.value = '--';
-    targetIpkInput.value = '--';
+    sksTotalInput.value = '63';
+    ipkTotalInput.value = '3.92';
+    targetIpkInput.value = '3.90';
     matkulList = [];
     renderTable();
     calculateGPA();
