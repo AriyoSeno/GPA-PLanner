@@ -208,6 +208,7 @@ function loadFromLocalStorage() {
 }
 
 // Fitur Export JSON via Blob API (FIXED: Android Compatible)
+// Fitur Export JSON (Diperbarui agar kompatibel penuh dengan Android)
 exportBtn.addEventListener('click', () => {
   const appData = {
     sksTotal: sksTotalInput.value,
@@ -217,7 +218,8 @@ exportBtn.addEventListener('click', () => {
   };
 
   const jsonStr = JSON.stringify(appData, null, 2);
-  const blob = new Blob([jsonStr], { type: 'application/json' });
+  // Menggunakan 'text/plain' sebagai fallback MIME Type agar Android tidak memblokir file
+  const blob = new Blob([jsonStr], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
 
   const downloadAnchor = document.createElement('a');
