@@ -130,12 +130,35 @@ function deleteMatkul(id) {
   calculateGPA();
 }
 
-// Engine Kalkulasi Matematika & Prioritas (FIXED: Floating Point Bug)
+// Engine Kalkulasi Matematika & Prioritas dengan Validasi Data Kosong
 function calculateGPA() {
-  const sksLama = parseFloat(sksTotalInput.value) || 0;
-  const ipkLama = parseFloat(ipkTotalInput.value) || 0;
+  const sksLama = parseFloat(sksTotalInput.value);
+  const ipkLama = parseFloat(ipkTotalInput.value);
   const targetIpk = parseFloat(targetIpkInput.value) || 0;
 
+  // Validasi Data Studentsite & Rencana Mata Kuliah
+  const isBaselineEmpty = isNaN(sksLama) || isNaN(ipkLama) || sksLama <= 0 || ipkLama <= 0;
+  const isMatkulEmpty = matkulList.length === 0;
+
+  // Hentikan kalkulasi jika salah satu/kedua data masih kosong
+  if (isBaselineEmpty || isMatkulEmpty) {
+    outIps.textContent = '0.00';
+    outIpkBaru.textContent = '0.00';
+    statusBadge.className = 'mt-1 inline-block px-3 py-1 rounded-full text-xs font-bold bg-slate-700 text-slate-200';
+    
+    if (isBaselineEmpty && isMatkulEmpty) {
+      statusBadge.textContent = 'Data Baseline & Matkul Masih Kosong';
+    } else if (isBaselineEmpty) {
+      statusBadge.textContent = 'Data Studentsite Masih Kosong';
+    } else {
+      statusBadge.textContent = 'Belum Ada Data Matkul';
+    }
+
+    recommendationBox.classList.add('hidden');
+    return;
+  }
+
+  // Kalkulasi jika seluruh data terpenuhi
   const totalMutuLama = sksLama * ipkLama;
   let totalSksBaru = 0;
   let totalMutuBaru = 0;
@@ -151,13 +174,6 @@ function calculateGPA() {
 
   outIps.textContent = ipsProyeksi.toFixed(2);
   outIpkBaru.textContent = ipkBaru.toFixed(2);
-
-  if (totalSksBaru === 0) {
-    statusBadge.className = 'mt-1 inline-block px-3 py-1 rounded-full text-xs font-bold bg-slate-700 text-slate-200';
-    statusBadge.textContent = 'Belum Ada Data Matkul';
-    recommendationBox.classList.add('hidden');
-    return;
-  }
 
   // Normalisasi Pembulatan Desimal Presisi
   const ipkBaruRounded = Math.round(ipkBaru * 100) / 100;
@@ -191,24 +207,23 @@ function saveToLocalStorage() {
     targetIpk: targetIpkInput.value,
     matkulList
   };
-  localStorage.setItem('ug_gpa_data', JSON.stringify(appData));
+  localStorage.setItem('gpa_planner_data', JSON.stringify(appData));
 }
 
 function loadFromLocalStorage() {
-  const saved = localStorage.getItem('ug_gpa_data');
+  const saved = localStorage.getItem('gpa_planner_data');
   if (!saved) return;
 
   const appData = JSON.parse(saved);
-  sksTotalInput.value = appData.sksTotal || '63';
-  ipkTotalInput.value = appData.ipkTotal || '3.92';
-  targetIpkInput.value = appData.targetIpk || '3.90';
+  sksTotalInput.value = appData.sksTotal || '--';
+  ipkTotalInput.value = appData.ipkTotal || '--';
+  targetIpkInput.value = appData.targetIpk || '--';
   matkulList = appData.matkulList || [];
 
   renderTable();
 }
 
-// Fitur Export JSON via Blob API (FIXED: Android Compatible)
-// Fitur Export JSON (Diperbarui agar kompatibel penuh dengan Android)
+// Fitur Export JSON (Kompatibel Android/iOS/Desktop)
 exportBtn.addEventListener('click', () => {
   const appData = {
     sksTotal: sksTotalInput.value,
@@ -218,13 +233,12 @@ exportBtn.addEventListener('click', () => {
   };
 
   const jsonStr = JSON.stringify(appData, null, 2);
-  // Menggunakan 'text/plain' sebagai fallback MIME Type agar Android tidak memblokir file
   const blob = new Blob([jsonStr], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
 
   const downloadAnchor = document.createElement('a');
   downloadAnchor.href = url;
-  downloadAnchor.download = `GPA_Planner_UG_${Date.now()}.json`;
+  downloadAnchor.download = `GPA_Planner_Data_${Date.now()}.json`;
   
   document.body.appendChild(downloadAnchor);
   downloadAnchor.click();
@@ -233,7 +247,7 @@ exportBtn.addEventListener('click', () => {
   URL.revokeObjectURL(url);
 });
 
-// Fitur Import JSON (FIXED: Android Compatible)
+// Fitur Import JSON (Kompatibel Samsung & Realme)
 importFile.addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -241,13 +255,12 @@ importFile.addEventListener('change', (e) => {
   const reader = new FileReader();
   reader.onload = (event) => {
     try {
-      // JavaScript yang bertugas menguji apakah ini JSON valid
       const importedData = JSON.parse(event.target.result);
       
       if (importedData && typeof importedData === 'object') {
-        sksTotalInput.value = importedData.sksTotal || '63';
-        ipkTotalInput.value = importedData.ipkTotal || '3.92';
-        targetIpkInput.value = importedData.targetIpk || '3.90';
+        sksTotalInput.value = importedData.sksTotal || '--';
+        ipkTotalInput.value = importedData.ipkTotal || '--';
+        targetIpkInput.value = importedData.targetIpk || '--';
         matkulList = Array.isArray(importedData.matkulList) ? importedData.matkulList : [];
 
         renderTable();
@@ -258,10 +271,9 @@ importFile.addEventListener('change', (e) => {
         alert('Format struktur JSON tidak sesuai.');
       }
     } catch (err) {
-      // Jika user memilih file gambar/PDF di Samsung, error akan ditangkap di sini
       alert('Berkas yang dipilih bukan berkas JSON yang valid.');
     } finally {
-      importFile.value = ''; // Reset input
+      importFile.value = '';
     }
   };
   reader.readAsText(file);
@@ -270,13 +282,13 @@ importFile.addEventListener('change', (e) => {
 // Cetak Transkrip PDF
 printBtn.addEventListener('click', () => window.print());
 
-// Reset Data Simulasi (FIXED: Safe Values)
+// Reset Data Simulasi
 resetBtn.addEventListener('click', () => {
   if (confirm('Kosongkan data simulasi?')) {
-    localStorage.removeItem('ug_gpa_data');
-    sksTotalInput.value = '63';
-    ipkTotalInput.value = '3.92';
-    targetIpkInput.value = '3.90';
+    localStorage.removeItem('gpa_planner_data');
+    sksTotalInput.value = '--';
+    ipkTotalInput.value = '--';
+    targetIpkInput.value = '--';
     matkulList = [];
     renderTable();
     calculateGPA();
